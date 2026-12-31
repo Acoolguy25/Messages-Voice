@@ -14,7 +14,6 @@ import com.klinker.android.send_message.Transaction
 import org.fossify.commons.extensions.showErrorToast
 import org.fossify.commons.extensions.toast
 import org.fossify.messages.extensions.getThreadId
-import org.fossify.messages.extensions.isPlainTextMimeType
 import org.fossify.messages.extensions.smsSender
 import org.fossify.messages.messaging.SmsException.Companion.ERROR_PERSISTING_MESSAGE
 import org.fossify.messages.models.Attachment
@@ -157,32 +156,24 @@ class MessagingUtils(val context: Context) {
     fun sendMmsMessage(
         text: String,
         addresses: List<String>,
-        attachment: Attachment?,
+        attachment: Attachment,
         settings: Settings,
         messageId: Long? = null
     ) {
         val transaction = Transaction(context, settings)
         val message = Message(text, addresses.toTypedArray())
 
-        if (attachment != null) {
-            try {
-                val uri = attachment.getUri()
-                context.contentResolver.openInputStream(uri)?.use {
-                    val bytes = it.readBytes()
-                    val mimeType = if (attachment.mimetype.isPlainTextMimeType()) {
-                        "application/txt"
-                    } else {
-                        attachment.mimetype
-                    }
-                    val name = attachment.filename
-                    message.addMedia(bytes, mimeType, name, name)
-                }
-            } catch (e: Exception) {
-                context.showErrorToast(e)
-            } catch (e: Error) {
-                context.showErrorToast(e.localizedMessage ?: context.getString(org.fossify.commons.R.string.unknown_error_occurred))
-            }
+        val bytes = try {
+            context.contentResolver.openInputStream(attachment.getUri())?.use { it.readBytes() }
+        } catch (e: Exception) {
+            context.showErrorToast(e)
+            return
         }
+        if (bytes == null || bytes.isEmpty()) {
+            context.showErrorToast(context.getString(org.fossify.messages.R.string.voice_recording_required))
+            return
+        }
+        message.addMedia(bytes, attachment.mimetype, attachment.filename, attachment.filename)
 
         val mmsSentIntent = Intent(context, MmsSentReceiver::class.java)
         mmsSentIntent.putExtra(MmsSentReceiver.EXTRA_ORIGINAL_RESENT_MESSAGE_ID, messageId)

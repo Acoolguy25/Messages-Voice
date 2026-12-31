@@ -105,11 +105,11 @@ class SettingsActivity : SimpleActivity() {
         setupManageBlockedKeywords()
         setupChangeDateTimeFormat()
         setupFontSize()
-        setupShowCharacterCounter()
-        setupUseSimpleCharacters()
-        setupSendOnEnter()
+        binding.settingsShowCharacterCounterHolder.beGone()
+        binding.settingsUseSimpleCharactersHolder.beGone()
+        binding.settingsSendOnEnterHolder.beGone()
         setupEnableDeliveryReports()
-        setupSendLongMessageAsMMS()
+        binding.settingsSendLongMessageMmsHolder.beGone()
         setupGroupMessageAsMMS()
         setupKeepConversationsArchived()
         setupLockScreenVisibility()
@@ -247,43 +247,11 @@ class SettingsActivity : SimpleActivity() {
         }
     }
 
-    private fun setupShowCharacterCounter() = binding.apply {
-        settingsShowCharacterCounter.isChecked = config.showCharacterCounter
-        settingsShowCharacterCounterHolder.setOnClickListener {
-            settingsShowCharacterCounter.toggle()
-            config.showCharacterCounter = settingsShowCharacterCounter.isChecked
-        }
-    }
-
-    private fun setupUseSimpleCharacters() = binding.apply {
-        settingsUseSimpleCharacters.isChecked = config.useSimpleCharacters
-        settingsUseSimpleCharactersHolder.setOnClickListener {
-            settingsUseSimpleCharacters.toggle()
-            config.useSimpleCharacters = settingsUseSimpleCharacters.isChecked
-        }
-    }
-
-    private fun setupSendOnEnter() = binding.apply {
-        settingsSendOnEnter.isChecked = config.sendOnEnter
-        settingsSendOnEnterHolder.setOnClickListener {
-            settingsSendOnEnter.toggle()
-            config.sendOnEnter = settingsSendOnEnter.isChecked
-        }
-    }
-
     private fun setupEnableDeliveryReports() = binding.apply {
         settingsEnableDeliveryReports.isChecked = config.enableDeliveryReports
         settingsEnableDeliveryReportsHolder.setOnClickListener {
             settingsEnableDeliveryReports.toggle()
             config.enableDeliveryReports = settingsEnableDeliveryReports.isChecked
-        }
-    }
-
-    private fun setupSendLongMessageAsMMS() = binding.apply {
-        settingsSendLongMessageMms.isChecked = config.sendLongMessageMMS
-        settingsSendLongMessageMmsHolder.setOnClickListener {
-            settingsSendLongMessageMms.toggle()
-            config.sendLongMessageMMS = settingsSendLongMessageMms.isChecked
         }
     }
 
