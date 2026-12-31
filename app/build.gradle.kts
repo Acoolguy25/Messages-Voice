@@ -72,6 +72,7 @@ android {
             applicationIdSuffix = ".debug"
         }
         release {
+            applicationIdSuffix = ".voice"
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
