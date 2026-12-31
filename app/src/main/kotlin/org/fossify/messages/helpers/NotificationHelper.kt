@@ -13,7 +13,6 @@ import android.media.AudioManager
 import android.media.RingtoneManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
-import androidx.core.app.RemoteInput
 import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.notificationManager
 import org.fossify.commons.helpers.SimpleContactsHelper
@@ -24,7 +23,6 @@ import org.fossify.messages.extensions.config
 import org.fossify.messages.extensions.shortcutHelper
 import org.fossify.messages.messaging.isShortCodeWithLetters
 import org.fossify.messages.receivers.DeleteSmsReceiver
-import org.fossify.messages.receivers.DirectReplyReceiver
 import org.fossify.messages.receivers.MarkAsReadReceiver
 
 class NotificationHelper(private val context: Context) {
@@ -91,35 +89,7 @@ class NotificationHelper(private val context: Context) {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
-        var replyAction: NotificationCompat.Action? = null
         val isNoReplySms = isShortCodeWithLetters(address)
-        if (!isNoReplySms) {
-            val replyLabel = context.getString(R.string.reply)
-            val remoteInput = RemoteInput.Builder(REPLY)
-                .setLabel(replyLabel)
-                .build()
-
-            val replyIntent = Intent(context, DirectReplyReceiver::class.java).apply {
-                putExtra(THREAD_ID, threadId)
-                putExtra(THREAD_NUMBER, address)
-            }
-
-            val replyPendingIntent =
-                PendingIntent.getBroadcast(
-                    context.applicationContext,
-                    notificationId,
-                    replyIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
-                )
-            replyAction = NotificationCompat.Action.Builder(
-                R.drawable.ic_send_vector,
-                replyLabel,
-                replyPendingIntent
-            )
-                .addRemoteInput(remoteInput)
-                .build()
-        }
-
         val largeIcon = bitmap ?: if (sender != null) {
             SimpleContactsHelper(context).getContactLetterIcon(sender)
         } else {
@@ -151,10 +121,6 @@ class NotificationHelper(private val context: Context) {
             setAutoCancel(true)
             setOnlyAlertOnce(alertOnlyOnce)
             setSound(soundUri, AudioManager.STREAM_NOTIFICATION)
-        }
-
-        if (replyAction != null && context.config.lockScreenVisibilitySetting == LOCK_SCREEN_SENDER_MESSAGE) {
-            builder.addAction(replyAction)
         }
 
         builder.addAction(

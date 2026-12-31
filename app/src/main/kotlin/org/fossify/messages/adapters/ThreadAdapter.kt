@@ -131,7 +131,7 @@ class ThreadAdapter(
             findItem(R.id.cab_copy_to_clipboard).isVisible = hasText
             findItem(R.id.cab_save_as).isVisible = showSaveAs
             findItem(R.id.cab_share).isVisible = isOneItemSelected && hasText
-            findItem(R.id.cab_forward_message).isVisible = isOneItemSelected
+            findItem(R.id.cab_forward_message).isVisible = false
             findItem(R.id.cab_select_text).isVisible = isOneItemSelected && hasText
             findItem(R.id.cab_properties).isVisible = isOneItemSelected
             findItem(R.id.cab_restore).isVisible = isRecycleBin

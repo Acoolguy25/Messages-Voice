@@ -16,6 +16,7 @@ import org.fossify.messages.helpers.SCHEDULED_MESSAGE_ID
 import org.fossify.messages.helpers.THREAD_ID
 import org.fossify.messages.helpers.refreshConversations
 import org.fossify.messages.helpers.refreshMessages
+import org.fossify.messages.messaging.isVoiceMessage
 import org.fossify.messages.messaging.sendMessageCompat
 import kotlin.time.Duration.Companion.minutes
 
@@ -56,6 +57,7 @@ class ScheduledMessageReceiver : BroadcastReceiver() {
 
         val addresses = message.participants.getAddresses()
         val attachments = message.attachment?.attachments ?: emptyList()
+        if (!isVoiceMessage(message.body, attachments)) return
 
         try {
             Handler(Looper.getMainLooper()).post {

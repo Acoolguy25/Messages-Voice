@@ -11,27 +11,21 @@ import android.content.res.ColorStateList
 import android.graphics.drawable.LayerDrawable
 import android.net.Uri
 import android.os.Bundle
-import android.provider.ContactsContract
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.Telephony
 import android.provider.Telephony.Sms.MESSAGE_TYPE_QUEUED
 import android.provider.Telephony.Sms.STATUS_NONE
 import android.telephony.SmsManager
-import android.telephony.SmsMessage
 import android.telephony.SubscriptionInfo
 import android.text.TextUtils
 import android.text.format.DateUtils
 import android.text.format.DateUtils.FORMAT_NO_YEAR
 import android.text.format.DateUtils.FORMAT_SHOW_DATE
 import android.text.format.DateUtils.FORMAT_SHOW_TIME
-import android.util.TypedValue
 import android.view.Gravity
-import android.view.KeyEvent
 import android.view.MenuItem
 import android.view.View
-import android.view.WindowManager
-import android.view.animation.OvershootInterpolator
 import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
 import android.widget.LinearLayout.LayoutParams
@@ -39,12 +33,7 @@ import android.widget.RelativeLayout
 import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.appcompat.content.res.AppCompatResources
-import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.res.ResourcesCompat
-import androidx.core.net.toUri
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updateLayoutParams
 import androidx.documentfile.provider.DocumentFile
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -66,18 +55,14 @@ import org.fossify.commons.extensions.getContrastColor
 import org.fossify.commons.extensions.getFilenameFromPath
 import org.fossify.commons.extensions.getFilenameFromUri
 import org.fossify.commons.extensions.getMyContactsCursor
-import org.fossify.commons.extensions.getMyFileUri
 import org.fossify.commons.extensions.getProperBackgroundColor
 import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.getProperTextColor
-import org.fossify.commons.extensions.getTextSize
 import org.fossify.commons.extensions.hideKeyboard
-import org.fossify.commons.extensions.insetsController
 import org.fossify.commons.extensions.isDynamicTheme
 import org.fossify.commons.extensions.isVisible
 import org.fossify.commons.extensions.launchActivityIntent
 import org.fossify.commons.extensions.maybeShowNumberPickerDialog
-import org.fossify.commons.extensions.normalizeString
 import org.fossify.commons.extensions.notificationManager
 import org.fossify.commons.extensions.onTextChangeListener
 import org.fossify.commons.extensions.openRequestExactAlarmSettings
@@ -88,14 +73,11 @@ import org.fossify.commons.extensions.toast
 import org.fossify.commons.extensions.updateTextColors
 import org.fossify.commons.extensions.value
 import org.fossify.commons.extensions.viewBinding
-import org.fossify.commons.helpers.ContactsHelper
-import org.fossify.commons.helpers.ExportResult
 import org.fossify.commons.helpers.KEY_PHONE
 import org.fossify.commons.helpers.MyContactsContentProvider
 import org.fossify.commons.helpers.NavigationIcon
 import org.fossify.commons.helpers.PERMISSION_READ_PHONE_STATE
 import org.fossify.commons.helpers.SimpleContactsHelper
-import org.fossify.commons.helpers.VcfExporter
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.helpers.isSPlus
 import org.fossify.commons.models.PhoneNumber
@@ -120,21 +102,16 @@ import org.fossify.messages.extensions.createTemporaryThread
 import org.fossify.messages.extensions.deleteConversation
 import org.fossify.messages.extensions.deleteMessage
 import org.fossify.messages.extensions.deleteScheduledMessage
-import org.fossify.messages.extensions.deleteSmsDraft
 import org.fossify.messages.extensions.dialNumber
 import org.fossify.messages.extensions.emptyMessagesRecycleBinForConversation
 import org.fossify.messages.extensions.filterNotInByKey
 import org.fossify.messages.extensions.getAddresses
-import org.fossify.messages.extensions.getDefaultKeyboardHeight
 import org.fossify.messages.extensions.getFileSizeFromUri
 import org.fossify.messages.extensions.getMessages
-import org.fossify.messages.extensions.getSmsDraft
 import org.fossify.messages.extensions.getThreadId
 import org.fossify.messages.extensions.getThreadParticipants
 import org.fossify.messages.extensions.getThreadTitle
 import org.fossify.messages.extensions.indexOfFirstOrNull
-import org.fossify.messages.extensions.isGifMimeType
-import org.fossify.messages.extensions.isImageMimeType
 import org.fossify.messages.extensions.launchConversationDetails
 import org.fossify.messages.extensions.markMessageRead
 import org.fossify.messages.extensions.markThreadMessagesRead
@@ -142,13 +119,10 @@ import org.fossify.messages.extensions.markThreadMessagesUnread
 import org.fossify.messages.extensions.messagesDB
 import org.fossify.messages.extensions.moveMessageToRecycleBin
 import org.fossify.messages.extensions.onScroll
-import org.fossify.messages.extensions.removeDiacriticsIfNeeded
 import org.fossify.messages.extensions.renameConversation
 import org.fossify.messages.extensions.restoreAllMessagesFromRecycleBinForConversation
 import org.fossify.messages.extensions.restoreMessageFromRecycleBin
-import org.fossify.messages.extensions.saveSmsDraft
 import org.fossify.messages.extensions.shouldUnarchive
-import org.fossify.messages.extensions.showWithAnimation
 import org.fossify.messages.extensions.subscriptionManagerCompat
 import org.fossify.messages.extensions.toArrayList
 import org.fossify.messages.extensions.toSortedMessages
@@ -157,30 +131,20 @@ import org.fossify.messages.extensions.updateLastConversationMessage
 import org.fossify.messages.extensions.updateScheduledMessagesThreadId
 import org.fossify.messages.helpers.AudioPlayerManager
 import org.fossify.messages.helpers.CAPTURE_AUDIO_INTENT
-import org.fossify.messages.helpers.CAPTURE_PHOTO_INTENT
-import org.fossify.messages.helpers.CAPTURE_VIDEO_INTENT
 import org.fossify.messages.helpers.FILE_SIZE_NONE
 import org.fossify.messages.helpers.IS_LAUNCHED_FROM_SHORTCUT
 import org.fossify.messages.helpers.IS_RECYCLE_BIN
 import org.fossify.messages.helpers.MESSAGES_LIMIT
-import org.fossify.messages.helpers.PICK_CONTACT_INTENT
-import org.fossify.messages.helpers.PICK_DOCUMENT_INTENT
-import org.fossify.messages.helpers.PICK_PHOTO_INTENT
 import org.fossify.messages.helpers.PICK_SAVE_DIR_INTENT
 import org.fossify.messages.helpers.PICK_SAVE_FILE_INTENT
-import org.fossify.messages.helpers.PICK_VIDEO_INTENT
 import org.fossify.messages.helpers.SEARCHED_MESSAGE_ID
-import org.fossify.messages.helpers.THREAD_ATTACHMENT_URI
-import org.fossify.messages.helpers.THREAD_ATTACHMENT_URIS
 import org.fossify.messages.helpers.THREAD_ID
 import org.fossify.messages.helpers.THREAD_NUMBER
-import org.fossify.messages.helpers.THREAD_TEXT
 import org.fossify.messages.helpers.THREAD_TITLE
 import org.fossify.messages.helpers.generateRandomId
 import org.fossify.messages.helpers.refreshConversations
 import org.fossify.messages.helpers.refreshMessages
 import org.fossify.messages.messaging.cancelScheduleSendPendingIntent
-import org.fossify.messages.messaging.isLongMmsMessage
 import org.fossify.messages.messaging.isShortCodeWithLetters
 import org.fossify.messages.messaging.scheduleMessage
 import org.fossify.messages.messaging.sendMessageCompat
@@ -200,7 +164,6 @@ import org.greenrobot.eventbus.EventBus
 import org.greenrobot.eventbus.Subscribe
 import org.greenrobot.eventbus.ThreadMode
 import org.joda.time.DateTime
-import java.io.File
 
 class ThreadActivity : SimpleActivity() {
     private var threadId = 0L
@@ -215,7 +178,6 @@ class ThreadActivity : SimpleActivity() {
     private var messages: List<Message> = emptyList()
     private val availableSIMCards = ArrayList<SIMCard>()
     private var pendingAttachmentsToSave: List<Attachment>? = null
-    private var capturedImageUri: Uri? = null
     private var loadingOlderMessages = false
     private var allMessagesFetched = false
     private var isJumpingToMessage = false
@@ -224,11 +186,9 @@ class ThreadActivity : SimpleActivity() {
 
     private var isScheduledMessage: Boolean = false
     private var isGroupMessageConfirmationVisible = false
-    private var messageToResend: Long? = null
     private var scheduledMessage: Message? = null
     private lateinit var scheduledDateTime: DateTime
 
-    private var isAttachmentPickerVisible = false
 
     private val binding by viewBinding(ActivityThreadBinding::inflate)
 
@@ -249,7 +209,6 @@ class ThreadActivity : SimpleActivity() {
                 binding.shortCodeHolder.root
             )
         )
-        setupMessagingEdgeToEdge()
         setupMaterialScrollListener(null, binding.threadAppbar)
 
         val extras = intent.extras
@@ -270,8 +229,6 @@ class ThreadActivity : SimpleActivity() {
         bus!!.register(this)
 
         loadConversation()
-        setupAttachmentPickerView()
-        hideAttachmentPicker()
         maybeSetupRecycleBinView()
     }
 
@@ -296,14 +253,6 @@ class ThreadActivity : SimpleActivity() {
                 }
             }
 
-            val smsDraft = getSmsDraft(threadId)
-            if (smsDraft.isNotEmpty()) {
-                runOnUiThread {
-                    binding.messageHolder.threadTypeMessage.setText(smsDraft)
-                    binding.messageHolder.threadTypeMessage.setSelection(smsDraft.length)
-                }
-            }
-
             markThreadMessagesRead(threadId)
         }
 
@@ -314,7 +263,6 @@ class ThreadActivity : SimpleActivity() {
 
     override fun onPause() {
         super.onPause()
-        saveDraftMessage()
         bus?.post(Events.RefreshConversations())
         isActivityVisible = false
     }
@@ -322,33 +270,11 @@ class ThreadActivity : SimpleActivity() {
     override fun onStop() {
         super.onStop()
         AudioPlayerManager.release()
-        saveDraftMessage()
-    }
-
-    override fun onBackPressedCompat(): Boolean {
-        isAttachmentPickerVisible = false
-        return if (binding.messageHolder.attachmentPickerHolder.isVisible()) {
-            hideAttachmentPicker()
-            true
-        } else {
-            false
-        }
     }
 
     override fun onDestroy() {
         super.onDestroy()
         bus?.unregister(this)
-    }
-
-    private fun saveDraftMessage() {
-        val draftMessage = binding.messageHolder.threadTypeMessage.value
-        ensureBackgroundThread {
-            if (draftMessage.isNotEmpty() && getAttachmentSelections().isEmpty()) {
-                saveSmsDraft(draftMessage, threadId)
-            } else {
-                deleteSmsDraft(threadId)
-            }
-        }
     }
 
     private fun refreshMenuItems() {
@@ -411,19 +337,9 @@ class ThreadActivity : SimpleActivity() {
         super.onActivityResult(requestCode, resultCode, resultData)
         if (resultCode != Activity.RESULT_OK) return
         val data = resultData?.data
-        messageToResend = null
-
-        if (requestCode == CAPTURE_PHOTO_INTENT && capturedImageUri != null) {
-            addAttachment(capturedImageUri!!)
-        } else if (data != null) {
+        if (data != null) {
             when (requestCode) {
-                CAPTURE_VIDEO_INTENT,
-                PICK_DOCUMENT_INTENT,
-                CAPTURE_AUDIO_INTENT,
-                PICK_PHOTO_INTENT,
-                PICK_VIDEO_INTENT -> addAttachment(data)
-
-                PICK_CONTACT_INTENT -> addContactAttachment(data)
+                CAPTURE_AUDIO_INTENT -> addAttachment(data)
                 PICK_SAVE_FILE_INTENT -> saveAttachments(resultData)
                 PICK_SAVE_DIR_INTENT -> saveAttachments(resultData)
             }
@@ -457,14 +373,8 @@ class ThreadActivity : SimpleActivity() {
             setupAdapter()
 
             runOnUiThread {
-                if (messages.isEmpty() && !isSpecialNumber()) {
-                    window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
-                    binding.messageHolder.threadTypeMessage.requestFocus()
-                }
-
                 setupThreadTitle()
                 setupSIMSelector()
-                updateMessageType()
                 callback()
             }
         }
@@ -690,10 +600,6 @@ class ThreadActivity : SimpleActivity() {
     private fun handleItemClick(any: Any) {
         when {
             any is Message && any.isScheduled -> showScheduledMessageInfo(any)
-            any is ThreadError -> {
-                binding.messageHolder.threadTypeMessage.setText(any.messageText)
-                messageToResend = any.messageId
-            }
         }
     }
 
@@ -865,15 +771,13 @@ class ThreadActivity : SimpleActivity() {
             }
 
             confirmManageContacts.applyColorFilter(textColor)
-            threadAddAttachment.applyColorFilter(textColor)
+            recordVoice.setTextColor(textColor)
+            recordVoice.compoundDrawablesRelative.forEach { it?.applyColorFilter(textColor) }
+            recordVoice.setOnClickListener { launchCaptureAudioIntent() }
 
             val properPrimaryColor = getProperPrimaryColor()
             threadMessagesFastscroller.updateColors(properPrimaryColor)
 
-            threadCharacterCounter.beVisibleIf(config.showCharacterCounter)
-            threadCharacterCounter.setTextSize(TypedValue.COMPLEX_UNIT_PX, getTextSize())
-
-            threadTypeMessage.setTextSize(TypedValue.COMPLEX_UNIT_PX, getTextSize())
             threadSendMessage.setOnClickListener {
                 sendMessage()
             }
@@ -885,39 +789,7 @@ class ThreadActivity : SimpleActivity() {
                 true
             }
 
-            threadSendMessage.isClickable = false
-            threadTypeMessage.onTextChangeListener {
-                messageToResend = null
-                checkSendMessageAvailability()
-                val messageString = if (config.useSimpleCharacters) {
-                    it.normalizeString()
-                } else {
-                    it
-                }
-                val messageLength = SmsMessage.calculateLength(messageString, false)
-                @SuppressLint("SetTextI18n")
-                threadCharacterCounter.text = "${messageLength[2]}/${messageLength[0]}"
-            }
-
-            if (config.sendOnEnter) {
-                threadTypeMessage.inputType = EditorInfo.TYPE_TEXT_FLAG_CAP_SENTENCES
-                threadTypeMessage.imeOptions = EditorInfo.IME_ACTION_SEND
-                threadTypeMessage.setOnEditorActionListener { _, action, _ ->
-                    if (action == EditorInfo.IME_ACTION_SEND) {
-                        dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
-                        return@setOnEditorActionListener true
-                    }
-                    false
-                }
-
-                threadTypeMessage.setOnKeyListener { _, keyCode, event ->
-                    if (keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_UP) {
-                        sendMessage()
-                        return@setOnKeyListener true
-                    }
-                    false
-                }
-            }
+            checkSendMessageAvailability()
 
             confirmManageContacts.setOnClickListener {
                 hideKeyboard()
@@ -942,30 +814,6 @@ class ThreadActivity : SimpleActivity() {
                 }
             }
 
-            threadTypeMessage.setText(intent.getStringExtra(THREAD_TEXT))
-            threadAddAttachment.setOnClickListener {
-                if (attachmentPickerHolder.isVisible()) {
-                    isAttachmentPickerVisible = false
-                    hideAttachmentPicker()
-                    window.insetsController(binding.messageHolder.threadTypeMessage)
-                        .show(WindowInsetsCompat.Type.ime())
-                } else {
-                    isAttachmentPickerVisible = true
-                    showAttachmentPicker()
-                    window.insetsController(binding.messageHolder.threadTypeMessage)
-                        .hide(WindowInsetsCompat.Type.ime())
-                }
-                binding.messageHolder.threadTypeMessage.requestApplyInsets()
-            }
-
-            if (intent.extras?.containsKey(THREAD_ATTACHMENT_URI) == true) {
-                val uri = intent.getStringExtra(THREAD_ATTACHMENT_URI)!!.toUri()
-                addAttachment(uri)
-            } else if (intent.extras?.containsKey(THREAD_ATTACHMENT_URIS) == true) {
-                (intent.getSerializableExtra(THREAD_ATTACHMENT_URIS) as? ArrayList<Uri>)?.forEach {
-                    addAttachment(it)
-                }
-            }
             scrollToBottomFab.setOnClickListener {
                 scrollToBottom()
             }
@@ -1045,7 +893,6 @@ class ThreadActivity : SimpleActivity() {
         if (isSpecialNumber() && !isRecycleBin) {
             currentFocus?.clearFocus()
             hideKeyboard()
-            binding.messageHolder.threadTypeMessage.text?.clear()
             binding.messageHolder.root.beGone()
             binding.shortCodeHolder.root.beVisible()
             val textColor = getProperTextColor()
@@ -1284,7 +1131,6 @@ class ThreadActivity : SimpleActivity() {
 
         participants.add(contact)
         showSelectedContacts()
-        updateMessageType()
     }
 
     private fun markAsUnread() {
@@ -1407,75 +1253,9 @@ class ThreadActivity : SimpleActivity() {
         }
     }
 
-    private fun getAttachmentsDir(): File {
-        return File(cacheDir, "attachments").apply {
-            if (!exists()) {
-                mkdirs()
-            }
-        }
-    }
-
-    private fun launchCapturePhotoIntent() {
-        val imageFile = File.createTempFile("attachment_", ".jpg", getAttachmentsDir())
-        capturedImageUri = getMyFileUri(imageFile)
-        val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
-            putExtra(MediaStore.EXTRA_OUTPUT, capturedImageUri)
-        }
-        launchActivityForResult(intent, CAPTURE_PHOTO_INTENT)
-    }
-
-    private fun launchCaptureVideoIntent() {
-        val intent = Intent(MediaStore.ACTION_VIDEO_CAPTURE)
-        launchActivityForResult(intent, CAPTURE_VIDEO_INTENT)
-    }
-
     private fun launchCaptureAudioIntent() {
         val intent = Intent(MediaStore.Audio.Media.RECORD_SOUND_ACTION)
         launchActivityForResult(intent, CAPTURE_AUDIO_INTENT)
-    }
-
-    private fun launchGetContentIntent(mimeTypes: Array<String>, requestCode: Int) {
-        Intent(Intent.ACTION_GET_CONTENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "*/*"
-            putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes)
-            launchActivityForResult(this, requestCode)
-        }
-    }
-
-    private fun launchPickContactIntent() {
-        Intent(Intent.ACTION_PICK).apply {
-            type = ContactsContract.Contacts.CONTENT_TYPE
-            launchActivityForResult(this, PICK_CONTACT_INTENT)
-        }
-    }
-
-    private fun addContactAttachment(contactUri: Uri) {
-        ensureBackgroundThread {
-            val contact = ContactsHelper(this).getContactFromUri(contactUri)
-            if (contact != null) {
-                val outputFile = File(getAttachmentsDir(), "${contact.contactId}.vcf")
-                val outputStream = outputFile.outputStream()
-
-                VcfExporter().exportContacts(
-                    activity = this,
-                    outputStream = outputStream,
-                    contacts = arrayListOf(contact),
-                    showExportingToast = false,
-                ) {
-                    if (it == ExportResult.EXPORT_OK) {
-                        val vCardUri = getMyFileUri(outputFile)
-                        runOnUiThread {
-                            addAttachment(vCardUri)
-                        }
-                    } else {
-                        toast(org.fossify.commons.R.string.unknown_error_occurred)
-                    }
-                }
-            } else {
-                toast(org.fossify.commons.R.string.unknown_error_occurred)
-            }
-        }
     }
 
     private fun getAttachmentsAdapter(): AttachmentsAdapter? {
@@ -1493,20 +1273,15 @@ class ThreadActivity : SimpleActivity() {
         }
 
         val mimeType = contentResolver.getType(uri)
-        if (mimeType == null) {
-            toast(org.fossify.commons.R.string.unknown_error_occurred)
+        if (mimeType == null || !mimeType.startsWith("audio/", ignoreCase = true)) {
+            toast(R.string.voice_recording_required)
             return
         }
-        val isImage = mimeType.isImageMimeType()
-        val isGif = mimeType.isGifMimeType()
-        if (isGif || !isImage) {
-            // is it assumed that images will always be compressed below the max MMS size limit
-            val fileSize = getFileSizeFromUri(uri)
-            val mmsFileSizeLimit = config.mmsFileSizeLimit
-            if (mmsFileSizeLimit != FILE_SIZE_NONE && fileSize > mmsFileSizeLimit) {
-                toast(R.string.attachment_sized_exceeds_max_limit, length = Toast.LENGTH_LONG)
-                return
-            }
+        val fileSize = getFileSizeFromUri(uri)
+        val mmsFileSizeLimit = config.mmsFileSizeLimit
+        if (mmsFileSizeLimit != FILE_SIZE_NONE && fileSize > mmsFileSizeLimit) {
+            toast(R.string.attachment_sized_exceeds_max_limit, length = Toast.LENGTH_LONG)
+            return
         }
 
         var adapter = getAttachmentsAdapter()
@@ -1529,7 +1304,7 @@ class ThreadActivity : SimpleActivity() {
             uri = uri,
             mimetype = mimeType,
             filename = getFilenameFromUri(uri),
-            isPending = isImage && !isGif
+            isPending = false
         )
         adapter.addAttachment(attachment)
         checkSendMessageAvailability()
@@ -1567,31 +1342,18 @@ class ThreadActivity : SimpleActivity() {
     }
 
     private fun checkSendMessageAvailability() {
-        binding.messageHolder.apply {
-            if (threadTypeMessage.text!!.isNotEmpty() || (getAttachmentSelections().isNotEmpty() && !getAttachmentSelections().any { it.isPending })) {
-                threadSendMessage.isEnabled = true
-                threadSendMessage.isClickable = true
-                threadSendMessage.alpha = 0.9f
-            } else {
-                threadSendMessage.isEnabled = false
-                threadSendMessage.isClickable = false
-                threadSendMessage.alpha = 0.4f
-            }
+        val ready = getAttachmentSelections().isNotEmpty()
+        binding.messageHolder.threadSendMessage.apply {
+            isEnabled = ready
+            isClickable = ready
+            alpha = if (ready) 0.9f else 0.4f
         }
-
-        updateMessageType()
     }
 
     private fun sendMessage() {
-        var text = binding.messageHolder.threadTypeMessage.value
-        if (text.isEmpty() && getAttachmentSelections().isEmpty()) {
-            showErrorToast(getString(org.fossify.commons.R.string.unknown_error_occurred))
-            return
-        }
+        if (getAttachmentSelections().isEmpty()) return
         scrollToBottom()
-
-        text = removeDiacriticsIfNeeded(text)
-
+        val text = ""
         val subscriptionId = availableSIMCards.getOrNull(currentSIMCardIndex)?.subscriptionId
             ?: SmsManager.getDefaultSmsSubscriptionId()
 
@@ -1677,7 +1439,7 @@ class ThreadActivity : SimpleActivity() {
 
         try {
             refreshedSinceSent = false
-            sendMessageCompat(text, addresses, subscriptionId, attachments, messageToResend)
+            sendMessageCompat(text, addresses, subscriptionId, attachments)
             ensureBackgroundThread {
                 val existingMessages = messages.toSortedMessages()
                 val messages = getMessages(threadId, limit = maxOf(1, attachments.size))
@@ -1698,7 +1460,6 @@ class ThreadActivity : SimpleActivity() {
     }
 
     private fun clearCurrentMessage() {
-        binding.messageHolder.threadTypeMessage.setText("")
         getAttachmentsAdapter()?.clear()
         checkSendMessageAvailability()
     }
@@ -1786,7 +1547,6 @@ class ThreadActivity : SimpleActivity() {
         participants =
             participants.filter { it.rawId != id }.toMutableList() as ArrayList<SimpleContact>
         showSelectedContacts()
-        updateMessageType()
     }
 
     private fun getPhoneNumbersFromIntent(): ArrayList<String> {
@@ -1904,22 +1664,6 @@ class ThreadActivity : SimpleActivity() {
         }
     }
 
-    private fun isMmsMessage(text: String): Boolean {
-        val isGroupMms = participants.size > 1 && config.sendGroupMessageMMS
-        val isLongMmsMessage = isLongMmsMessage(text)
-        return getAttachmentSelections().isNotEmpty() || isGroupMms || isLongMmsMessage
-    }
-
-    private fun updateMessageType() {
-        val text = binding.messageHolder.threadTypeMessage.text.toString()
-        val stringId = if (isMmsMessage(text)) {
-            R.string.mms
-        } else {
-            R.string.sms
-        }
-        binding.messageHolder.threadSendMessage.setText(stringId)
-    }
-
     private fun showScheduledMessageInfo(message: Message) {
         val items = arrayListOf(
             RadioItem(TYPE_EDIT, getString(R.string.update_message)),
@@ -1957,7 +1701,6 @@ class ThreadActivity : SimpleActivity() {
     private fun editScheduledMessage(message: Message) {
         scheduledMessage = message
         clearCurrentMessage()
-        binding.messageHolder.threadTypeMessage.setText(message.body)
         extractAttachments(message)
         scheduledDateTime = DateTime(message.millis())
         showScheduleMessageDialog()
@@ -2055,7 +1798,7 @@ class ThreadActivity : SimpleActivity() {
             date = (scheduledDateTime.millis / 1000).toInt(),
             read = false,
             threadId = threadId,
-            isMMS = isMmsMessage(text),
+            isMMS = true,
             attachment = MessageAttachment(messageId, text, buildMessageAttachments(messageId)),
             senderPhoneNumber = "",
             senderName = "",
@@ -2069,134 +1812,16 @@ class ThreadActivity : SimpleActivity() {
         .map { Attachment(null, messageId, it.uri.toString(), it.mimetype, 0, 0, it.filename) }
         .toArrayList()
 
-    private fun setupAttachmentPickerView() = binding.messageHolder.attachmentPicker.apply {
-        val buttonColors = arrayOf(
-            org.fossify.commons.R.color.md_red_500,
-            org.fossify.commons.R.color.md_brown_500,
-            org.fossify.commons.R.color.md_pink_500,
-            org.fossify.commons.R.color.md_purple_500,
-            org.fossify.commons.R.color.md_teal_500,
-            org.fossify.commons.R.color.md_green_500,
-            org.fossify.commons.R.color.md_indigo_500,
-            org.fossify.commons.R.color.md_blue_500
-        ).map { ResourcesCompat.getColor(resources, it, theme) }
-        arrayOf(
-            choosePhotoIcon,
-            chooseVideoIcon,
-            takePhotoIcon,
-            recordVideoIcon,
-            recordAudioIcon,
-            pickFileIcon,
-            pickContactIcon,
-            scheduleMessageIcon
-        ).forEachIndexed { index, icon ->
-            val iconColor = buttonColors[index]
-            icon.background.applyColorFilter(iconColor)
-            icon.applyColorFilter(iconColor.getContrastColor())
-        }
-
-        val textColor = getProperTextColor()
-        arrayOf(
-            choosePhotoText,
-            chooseVideoText,
-            takePhotoText,
-            recordVideoText,
-            recordAudioText,
-            pickFileText,
-            pickContactText,
-            scheduleMessageText
-        ).forEach { it.setTextColor(textColor) }
-
-        choosePhoto.setOnClickListener {
-            launchGetContentIntent(arrayOf("image/*"), PICK_PHOTO_INTENT)
-        }
-        chooseVideo.setOnClickListener {
-            launchGetContentIntent(arrayOf("video/*"), PICK_VIDEO_INTENT)
-        }
-        takePhoto.setOnClickListener {
-            launchCapturePhotoIntent()
-        }
-        recordVideo.setOnClickListener {
-            launchCaptureVideoIntent()
-        }
-        recordAudio.setOnClickListener {
-            launchCaptureAudioIntent()
-        }
-        pickFile.setOnClickListener {
-            launchGetContentIntent(arrayOf("*/*"), PICK_DOCUMENT_INTENT)
-        }
-        pickContact.setOnClickListener {
-            launchPickContactIntent()
-        }
-        scheduleMessage.setOnClickListener {
-            if (isScheduledMessage) {
-                launchScheduleSendDialog(scheduledDateTime)
-            } else {
-                launchScheduleSendDialog()
-            }
-        }
-    }
-
-    private fun showAttachmentPicker() {
-        binding.messageHolder.attachmentPickerDivider.showWithAnimation()
-        binding.messageHolder.attachmentPickerHolder.showWithAnimation()
-        animateAttachmentButton(rotation = -135f)
-    }
-
     private fun maybeSetupRecycleBinView() {
         if (isRecycleBin) {
             binding.messageHolder.root.beGone()
         }
     }
 
-    private fun hideAttachmentPicker() {
-        binding.messageHolder.attachmentPickerDivider.beGone()
-        binding.messageHolder.attachmentPickerHolder.apply {
-            beGone()
-            updateLayoutParams<ConstraintLayout.LayoutParams> {
-                height = config.keyboardHeight
-            }
-        }
-        animateAttachmentButton(rotation = 0f)
-    }
-
-    private fun animateAttachmentButton(rotation: Float) {
-        binding.messageHolder.threadAddAttachment.animate()
-            .rotation(rotation)
-            .setDuration(500L)
-            .setInterpolator(OvershootInterpolator())
-            .start()
-    }
-
     private fun getBottomBarColor() = if (isDynamicTheme()) {
         resources.getColor(org.fossify.commons.R.color.you_bottom_bar_color)
     } else {
         getBottomNavigationBackgroundColor()
-    }
-
-    fun setupMessagingEdgeToEdge() {
-        ViewCompat.setOnApplyWindowInsetsListener(
-            binding.messageHolder.threadTypeMessage
-        ) { view, insets ->
-            val type = WindowInsetsCompat.Type.ime()
-            val isKeyboardVisible = insets.isVisible(type)
-            if (isKeyboardVisible) {
-                val keyboardHeight = insets.getInsets(type).bottom
-                val bottomBarHeight = insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom
-
-                // check keyboard height just to be sure, 150 seems like a good middle ground between ime and navigation bar
-                config.keyboardHeight = if (keyboardHeight > 150) {
-                    keyboardHeight - bottomBarHeight
-                } else {
-                    getDefaultKeyboardHeight()
-                }
-                hideAttachmentPicker()
-            } else if (isAttachmentPickerVisible) {
-                showAttachmentPicker()
-            }
-
-            insets
-        }
     }
 
     companion object {

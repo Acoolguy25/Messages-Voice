@@ -89,19 +89,6 @@
                 <data android:scheme="mmsto" />
             </intent-filter>
 
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-
-                <data android:mimeType="*/*" />
-            </intent-filter>
-
-            <intent-filter>
-                <action android:name="android.intent.action.SEND_MULTIPLE" />
-                <category android:name="android.intent.category.DEFAULT" />
-
-                <data android:mimeType="*/*" />
-            </intent-filter>
         </activity>
 
         <activity
@@ -214,11 +201,6 @@
 
         <receiver
             android:name=".receivers.MarkAsReadReceiver"
-            android:enabled="true"
-            android:exported="false" />
-
-        <receiver
-            android:name=".receivers.DirectReplyReceiver"
             android:enabled="true"
             android:exported="false" />
 
