@@ -376,7 +376,7 @@
                     style="@style/SettingsSwitchStyle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/keep_conversations_archived" />
+                    android:text="@string/keep_archived_on_send" />
 
             </RelativeLayout>
 

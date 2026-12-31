@@ -1362,7 +1362,24 @@ fun Context.getDefaultKeyboardHeight(): Int {
     return resources.getDimensionPixelSize(R.dimen.default_keyboard_height)
 }
 
-fun Context.shouldUnarchive(): Boolean {
+// An accepted incoming message always returns the thread to the inbox.
+// Provider or cache errors must not suppress the notification.
+fun Context.restoreIncomingConversation(threadId: Long) {
+    if (config.isArchiveAvailable) {
+        runCatching { updateConversationArchivedStatus(threadId, false) }
+            .onFailure { android.util.Log.w("Messages", "Could not restore provider thread", it) }
+    }
+    runCatching {
+        val conversation = getConversations(threadId).firstOrNull()
+        if (conversation != null) {
+            insertOrUpdateConversation(conversation.copy(isArchived = false))
+        } else {
+            conversationsDB.unarchive(threadId)
+        }
+    }.onFailure { android.util.Log.w("Messages", "Could not refresh inbox thread", it) }
+}
+
+fun Context.shouldUnarchiveOnSend(): Boolean {
     return config.isArchiveAvailable && !config.keepConversationsArchived
 }
 

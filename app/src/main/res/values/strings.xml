@@ -60,6 +60,7 @@
     <string name="me">Me</string>
     <string name="enable_custom_notifications">Enable custom notifications</string>
     <!-- Archive -->
+    <string name="keep_archived_on_send">Keep conversations archived when I send messages</string>
     <string name="unarchive">Unarchive</string>
     <string name="empty_archive">Delete all archived conversations</string>
     <string name="archived_conversations">Archive</string>

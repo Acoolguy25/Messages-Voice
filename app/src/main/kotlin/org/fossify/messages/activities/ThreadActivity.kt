@@ -119,7 +119,7 @@ import org.fossify.messages.extensions.onScroll
 import org.fossify.messages.extensions.renameConversation
 import org.fossify.messages.extensions.restoreAllMessagesFromRecycleBinForConversation
 import org.fossify.messages.extensions.restoreMessageFromRecycleBin
-import org.fossify.messages.extensions.shouldUnarchive
+import org.fossify.messages.extensions.shouldUnarchiveOnSend
 import org.fossify.messages.extensions.subscriptionManagerCompat
 import org.fossify.messages.extensions.toSortedMessages
 import org.fossify.messages.extensions.updateConversationArchivedStatus
@@ -1447,7 +1447,7 @@ class ThreadActivity : SimpleActivity() {
             }
         }
         messagesDB.insertOrUpdate(message)
-        if (shouldUnarchive()) {
+        if (shouldUnarchiveOnSend()) {
             updateConversationArchivedStatus(message.threadId, false)
             refreshConversations()
         }
