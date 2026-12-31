@@ -8,7 +8,6 @@ import org.fossify.messages.extensions.config
 import org.fossify.messages.extensions.getThreadId
 import org.fossify.messages.extensions.messagingUtils
 import org.fossify.messages.extensions.shortcutHelper
-import org.fossify.messages.models.Attachment
 
 @Deprecated("TODO: Move/rewrite messaging config code into the app.")
 fun Context.getSendMessageSettings(): Settings {
@@ -21,28 +20,14 @@ fun Context.getSendMessageSettings(): Settings {
     return settings
 }
 
-fun isVoiceMessage(text: String, attachments: List<Attachment>) =
-    text.isEmpty() && attachments.isNotEmpty() && attachments.all {
-        it.mimetype.startsWith("audio/", ignoreCase = true)
-    }
-
-fun Context.sendMessageCompat(
-    text: String,
-    addresses: List<String>,
-    subId: Int?,
-    attachments: List<Attachment>,
-    messageId: Long? = null
-) {
-    require(isVoiceMessage(text, attachments))
+fun Context.sendMessageCompat(text: String, addresses: List<String>, subId: Int) {
+    require(text.isNotBlank())
     val settings = getSendMessageSettings()
-    if (subId != null) {
-        settings.subscriptionId = subId
-    }
-
-    val messagingUtils = messagingUtils
-    // Send recordings separately to respect carrier MMS limits.
-    for (attachment in attachments) {
-        messagingUtils.sendMmsMessage("", addresses, attachment, settings, messageId)
+    settings.subscriptionId = subId
+    if (addresses.distinct().size > 1 && settings.group) {
+        messagingUtils.sendGroupText(text, addresses, settings)
+    } else {
+        messagingUtils.sendSmsMessage(text, addresses.toSet(), subId, settings.deliveryReports)
     }
     ensureBackgroundThread {
         val threadId = getThreadId(addresses.toSet())

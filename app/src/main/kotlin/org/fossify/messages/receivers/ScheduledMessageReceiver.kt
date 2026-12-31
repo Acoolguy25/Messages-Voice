@@ -3,8 +3,6 @@ package org.fossify.messages.receivers
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.os.Handler
-import android.os.Looper
 import android.os.PowerManager
 import org.fossify.commons.extensions.showErrorToast
 import org.fossify.commons.helpers.ensureBackgroundThread
@@ -16,7 +14,6 @@ import org.fossify.messages.helpers.SCHEDULED_MESSAGE_ID
 import org.fossify.messages.helpers.THREAD_ID
 import org.fossify.messages.helpers.refreshConversations
 import org.fossify.messages.helpers.refreshMessages
-import org.fossify.messages.messaging.isVoiceMessage
 import org.fossify.messages.messaging.sendMessageCompat
 import kotlin.time.Duration.Companion.minutes
 
@@ -56,13 +53,10 @@ class ScheduledMessageReceiver : BroadcastReceiver() {
         }
 
         val addresses = message.participants.getAddresses()
-        val attachments = message.attachment?.attachments ?: emptyList()
-        if (!isVoiceMessage(message.body, attachments)) return
+        if (message.body.isBlank() || !message.attachment?.attachments.isNullOrEmpty()) return
 
         try {
-            Handler(Looper.getMainLooper()).post {
-                context.sendMessageCompat(message.body, addresses, message.subscriptionId, attachments)
-            }
+            context.sendMessageCompat(message.body, addresses, message.subscriptionId)
 
             // delete temporary conversation and message as it's already persisted to the telephony db now
             context.deleteScheduledMessage(messageId)

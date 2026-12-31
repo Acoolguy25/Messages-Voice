@@ -188,9 +188,15 @@
         Haven't found some strings? There's more at
         https://github.com/FossifyOrg/Commons/tree/master/commons/src/main/res
     -->
-    <string name="voice_recording_required">Please record an audio message.</string>
-    <string name="voice_recording_active">Recording voice message…</string>
-    <string name="voice_stop">Stop</string>
-    <string name="voice_mic_permission">To record, allow microphone access in Settings → Apps → Messages Voice → Permissions.</string>
-    <string name="voice_recording_failed">Couldn’t record audio. Check the microphone and try recording for at least a second.</string>
+    <string name="voice_dictate">Tap to speak</string>
+    <string name="voice_clear">Clear transcript</string>
+    <string name="voice_send">Send message</string>
+    <string name="voice_listening">Voice typing</string>
+    <string name="voice_starting">Starting speech recognition…</string>
+    <string name="voice_speak">Speak now…</string>
+    <string name="voice_done">Done</string>
+    <string name="voice_retry">No speech recognized. Tap to speak again.</string>
+    <string name="voice_mic_permission">Allow microphone access in Settings → Apps → Messages Voice → Permissions.</string>
+    <string name="voice_network">Check your connection or download an offline speech language pack.</string>
+    <string name="voice_service_missing">Speech recognition unavailable. Check that an Android speech recognition service is enabled and supports your language.</string>
 </resources>

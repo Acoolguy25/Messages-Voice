@@ -10,7 +10,6 @@ import android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
 import android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 import android.content.res.ColorStateList
 import android.graphics.drawable.LayerDrawable
-import android.net.Uri
 import android.os.Bundle
 import android.provider.DocumentsContract
 import android.provider.Telephony
@@ -54,7 +53,6 @@ import org.fossify.commons.extensions.formatDate
 import org.fossify.commons.extensions.getBottomNavigationBackgroundColor
 import org.fossify.commons.extensions.getContrastColor
 import org.fossify.commons.extensions.getFilenameFromPath
-import org.fossify.commons.extensions.getFilenameFromUri
 import org.fossify.commons.extensions.getMyContactsCursor
 import org.fossify.commons.extensions.getProperBackgroundColor
 import org.fossify.commons.extensions.getProperPrimaryColor
@@ -86,7 +84,6 @@ import org.fossify.commons.models.RadioItem
 import org.fossify.commons.models.SimpleContact
 import org.fossify.messages.BuildConfig
 import org.fossify.messages.R
-import org.fossify.messages.adapters.AttachmentsAdapter
 import org.fossify.messages.adapters.AutoCompleteTextViewAdapter
 import org.fossify.messages.adapters.ThreadAdapter
 import org.fossify.messages.databinding.ActivityThreadBinding
@@ -107,7 +104,6 @@ import org.fossify.messages.extensions.dialNumber
 import org.fossify.messages.extensions.emptyMessagesRecycleBinForConversation
 import org.fossify.messages.extensions.filterNotInByKey
 import org.fossify.messages.extensions.getAddresses
-import org.fossify.messages.extensions.getFileSizeFromUri
 import org.fossify.messages.extensions.getMessages
 import org.fossify.messages.extensions.getThreadId
 import org.fossify.messages.extensions.getThreadParticipants
@@ -125,14 +121,12 @@ import org.fossify.messages.extensions.restoreAllMessagesFromRecycleBinForConver
 import org.fossify.messages.extensions.restoreMessageFromRecycleBin
 import org.fossify.messages.extensions.shouldUnarchive
 import org.fossify.messages.extensions.subscriptionManagerCompat
-import org.fossify.messages.extensions.toArrayList
 import org.fossify.messages.extensions.toSortedMessages
 import org.fossify.messages.extensions.updateConversationArchivedStatus
 import org.fossify.messages.extensions.updateLastConversationMessage
 import org.fossify.messages.extensions.updateScheduledMessagesThreadId
 import org.fossify.messages.helpers.AudioPlayerManager
-import org.fossify.messages.helpers.VoiceRecordingDialog
-import org.fossify.messages.helpers.FILE_SIZE_NONE
+import org.fossify.messages.helpers.DictationDialog
 import org.fossify.messages.helpers.IS_LAUNCHED_FROM_SHORTCUT
 import org.fossify.messages.helpers.IS_RECYCLE_BIN
 import org.fossify.messages.helpers.MESSAGES_LIMIT
@@ -150,11 +144,9 @@ import org.fossify.messages.messaging.isShortCodeWithLetters
 import org.fossify.messages.messaging.scheduleMessage
 import org.fossify.messages.messaging.sendMessageCompat
 import org.fossify.messages.models.Attachment
-import org.fossify.messages.models.AttachmentSelection
 import org.fossify.messages.models.Conversation
 import org.fossify.messages.models.Events
 import org.fossify.messages.models.Message
-import org.fossify.messages.models.MessageAttachment
 import org.fossify.messages.models.SIMCard
 import org.fossify.messages.models.ThreadItem
 import org.fossify.messages.models.ThreadItem.ThreadDateTime
@@ -192,13 +184,16 @@ class ThreadActivity : SimpleActivity() {
 
 
     private val binding by viewBinding(ActivityThreadBinding::inflate)
-    private var voiceDialog: VoiceRecordingDialog? = null
+    private var voiceDialog: DictationDialog? = null
     private val requestMicrophone = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (!granted) {
             toast(R.string.voice_mic_permission, length = Toast.LENGTH_LONG)
         } else if (!isFinishing && !isDestroyed) {
             voiceDialog?.cancel()
-            voiceDialog = VoiceRecordingDialog(this, ::addAttachment).also { it.start(config.mmsFileSizeLimit) }
+            voiceDialog = DictationDialog(this) { words ->
+                val previous = binding.messageHolder.transcript.text
+                setTranscript(if (previous.isBlank()) words else "$previous $words")
+            }.also { it.start() }
         }
     }
 
@@ -211,6 +206,7 @@ class ThreadActivity : SimpleActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(binding.root)
+        setTranscript(savedInstanceState?.getString("dictation").orEmpty())
         setupOptionsMenu()
         refreshMenuItems()
         setupEdgeToEdge(
@@ -269,6 +265,11 @@ class ThreadActivity : SimpleActivity() {
         val bottomBarColor = getBottomBarColor()
         binding.messageHolder.root.setBackgroundColor(bottomBarColor)
         binding.shortCodeHolder.root.setBackgroundColor(bottomBarColor)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("dictation", binding.messageHolder.transcript.text.toString())
+        super.onSaveInstanceState(outState)
     }
 
     override fun onPause() {
@@ -782,6 +783,10 @@ class ThreadActivity : SimpleActivity() {
             }
 
             confirmManageContacts.applyColorFilter(textColor)
+            transcript.setTextColor(textColor)
+            transcript.movementMethod = android.text.method.ScrollingMovementMethod.getInstance()
+            clearTranscript.applyColorFilter(textColor)
+            clearTranscript.setOnClickListener { setTranscript("") }
             recordVoice.setTextColor(textColor)
             recordVoice.compoundDrawablesRelative.forEach { it?.applyColorFilter(textColor) }
             recordVoice.setOnClickListener { requestMicrophone.launch(Manifest.permission.RECORD_AUDIO) }
@@ -1264,55 +1269,9 @@ class ThreadActivity : SimpleActivity() {
         }
     }
 
-    private fun getAttachmentsAdapter(): AttachmentsAdapter? {
-        val adapter = binding.messageHolder.threadAttachmentsRecyclerview.adapter
-        return adapter as? AttachmentsAdapter
-    }
-
-    private fun getAttachmentSelections() = getAttachmentsAdapter()?.attachments ?: emptyList()
-
-    private fun addAttachment(uri: Uri) {
-        val id = uri.toString()
-        if (getAttachmentSelections().any { it.id == id }) {
-            toast(R.string.duplicate_item_warning)
-            return
-        }
-
-        val mimeType = contentResolver.getType(uri)
-        if (mimeType == null || !mimeType.startsWith("audio/", ignoreCase = true)) {
-            toast(R.string.voice_recording_required)
-            return
-        }
-        val fileSize = getFileSizeFromUri(uri)
-        val mmsFileSizeLimit = config.mmsFileSizeLimit
-        if (mmsFileSizeLimit != FILE_SIZE_NONE && fileSize > mmsFileSizeLimit) {
-            toast(R.string.attachment_sized_exceeds_max_limit, length = Toast.LENGTH_LONG)
-            return
-        }
-
-        var adapter = getAttachmentsAdapter()
-        if (adapter == null) {
-            adapter = AttachmentsAdapter(
-                activity = this,
-                recyclerView = binding.messageHolder.threadAttachmentsRecyclerview,
-                onAttachmentsRemoved = {
-                    binding.messageHolder.threadAttachmentsRecyclerview.beGone()
-                    checkSendMessageAvailability()
-                },
-                onReady = { checkSendMessageAvailability() }
-            )
-            binding.messageHolder.threadAttachmentsRecyclerview.adapter = adapter
-        }
-
-        binding.messageHolder.threadAttachmentsRecyclerview.beVisible()
-        val attachment = AttachmentSelection(
-            id = id,
-            uri = uri,
-            mimetype = mimeType,
-            filename = getFilenameFromUri(uri),
-            isPending = false
-        )
-        adapter.addAttachment(attachment)
+    private fun setTranscript(text: String) {
+        binding.messageHolder.transcript.text = text
+        binding.messageHolder.transcriptHolder.beVisibleIf(text.isNotBlank())
         checkSendMessageAvailability()
     }
 
@@ -1348,7 +1307,7 @@ class ThreadActivity : SimpleActivity() {
     }
 
     private fun checkSendMessageAvailability() {
-        val ready = getAttachmentSelections().isNotEmpty()
+        val ready = binding.messageHolder.transcript.text.isNotBlank()
         binding.messageHolder.threadSendMessage.apply {
             isEnabled = ready
             isClickable = ready
@@ -1357,9 +1316,9 @@ class ThreadActivity : SimpleActivity() {
     }
 
     private fun sendMessage() {
-        if (getAttachmentSelections().isEmpty()) return
+        val text = binding.messageHolder.transcript.text.toString().trim()
+        if (text.isEmpty()) return
         scrollToBottom()
-        val text = ""
         val subscriptionId = availableSIMCards.getOrNull(currentSIMCardIndex)?.subscriptionId
             ?: SmsManager.getDefaultSmsSubscriptionId()
 
@@ -1441,14 +1400,13 @@ class ThreadActivity : SimpleActivity() {
 
     private fun sendNormalMessage(text: String, subscriptionId: Int) {
         val addresses = participants.getAddresses()
-        val attachments = buildMessageAttachments()
 
         try {
             refreshedSinceSent = false
-            sendMessageCompat(text, addresses, subscriptionId, attachments)
+            sendMessageCompat(text, addresses, subscriptionId)
             ensureBackgroundThread {
                 val existingMessages = messages.toSortedMessages()
-                val messages = getMessages(threadId, limit = maxOf(1, attachments.size))
+                val messages = getMessages(threadId, limit = 1)
                     .filterNotInByKey(existingMessages) { it.getStableId() }
                 for (message in messages) {
                     insertOrUpdateMessage(message)
@@ -1466,8 +1424,7 @@ class ThreadActivity : SimpleActivity() {
     }
 
     private fun clearCurrentMessage() {
-        getAttachmentsAdapter()?.clear()
-        checkSendMessageAvailability()
+        setTranscript("")
     }
 
     private fun insertOrUpdateMessage(message: Message) {
@@ -1687,7 +1644,6 @@ class ThreadActivity : SimpleActivity() {
                 TYPE_SEND -> {
                     messages = messages.toSortedMessages()
                         .filterNot { message.id == it.id }
-                    extractAttachments(message)
                     sendNormalMessage(message.body, message.subscriptionId)
                     cancelScheduledMessageAndRefresh(message.id)
                 }
@@ -1695,19 +1651,10 @@ class ThreadActivity : SimpleActivity() {
         }
     }
 
-    private fun extractAttachments(message: Message) {
-        val messageAttachment = message.attachment
-        if (messageAttachment != null) {
-            for (attachment in messageAttachment.attachments) {
-                addAttachment(attachment.getUri())
-            }
-        }
-    }
-
     private fun editScheduledMessage(message: Message) {
         scheduledMessage = message
         clearCurrentMessage()
-        extractAttachments(message)
+        setTranscript(message.body)
         scheduledDateTime = DateTime(message.millis())
         showScheduleMessageDialog()
     }
@@ -1804,8 +1751,8 @@ class ThreadActivity : SimpleActivity() {
             date = (scheduledDateTime.millis / 1000).toInt(),
             read = false,
             threadId = threadId,
-            isMMS = true,
-            attachment = MessageAttachment(messageId, text, buildMessageAttachments(messageId)),
+            isMMS = participants.size > 1 && config.sendGroupMessageMMS,
+            attachment = null,
             senderPhoneNumber = "",
             senderName = "",
             senderPhotoUri = "",
@@ -1813,10 +1760,6 @@ class ThreadActivity : SimpleActivity() {
             isScheduled = true
         )
     }
-
-    private fun buildMessageAttachments(messageId: Long = -1L) = getAttachmentSelections()
-        .map { Attachment(null, messageId, it.uri.toString(), it.mimetype, 0, 0, it.filename) }
-        .toArrayList()
 
     private fun maybeSetupRecycleBinView() {
         if (isRecycleBin) {

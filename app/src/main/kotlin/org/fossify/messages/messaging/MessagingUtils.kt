@@ -16,7 +16,6 @@ import org.fossify.commons.extensions.toast
 import org.fossify.messages.extensions.getThreadId
 import org.fossify.messages.extensions.smsSender
 import org.fossify.messages.messaging.SmsException.Companion.ERROR_PERSISTING_MESSAGE
-import org.fossify.messages.models.Attachment
 import org.fossify.messages.receivers.MmsSentReceiver
 
 class MessagingUtils(val context: Context) {
@@ -153,37 +152,10 @@ class MessagingUtils(val context: Context) {
     }
 
     @Deprecated("TODO: Move/rewrite MMS code into the app.")
-    fun sendMmsMessage(
-        text: String,
-        addresses: List<String>,
-        attachment: Attachment,
-        settings: Settings,
-        messageId: Long? = null
-    ) {
+    fun sendGroupText(text: String, addresses: List<String>, settings: Settings) {
         val transaction = Transaction(context, settings)
-        val message = Message(text, addresses.toTypedArray())
-
-        val bytes = try {
-            context.contentResolver.openInputStream(attachment.getUri())?.use { it.readBytes() }
-        } catch (e: Exception) {
-            context.showErrorToast(e)
-            return
-        }
-        if (bytes == null || bytes.isEmpty()) {
-            context.showErrorToast(context.getString(org.fossify.messages.R.string.voice_recording_required))
-            return
-        }
-        message.addMedia(bytes, attachment.mimetype, attachment.filename, attachment.filename)
-
-        val mmsSentIntent = Intent(context, MmsSentReceiver::class.java)
-        mmsSentIntent.putExtra(MmsSentReceiver.EXTRA_ORIGINAL_RESENT_MESSAGE_ID, messageId)
-        transaction.setExplicitBroadcastForSentMms(mmsSentIntent)
-
-        try {
-            transaction.sendNewMessage(message)
-        } catch (e: Exception) {
-            context.showErrorToast(e)
-        }
+        transaction.setExplicitBroadcastForSentMms(Intent(context, MmsSentReceiver::class.java))
+        transaction.sendNewMessage(Message(text, addresses.toTypedArray()))
     }
 
     fun maybeShowErrorToast(resultCode: Int, errorCode: Int, noDefault: Boolean = false) {
