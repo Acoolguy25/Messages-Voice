@@ -1,92 +1,220 @@
 package org.fossify.messages.helpers
 
 import android.app.Activity
+import android.app.Dialog
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
-import org.fossify.commons.extensions.toast
+import android.view.View
+import android.view.Window
+import android.view.WindowManager
+import org.fossify.commons.extensions.getContrastColor
+import org.fossify.commons.extensions.getProperBackgroundColor
+import org.fossify.commons.extensions.getProperPrimaryColor
+import org.fossify.commons.extensions.getProperTextColor
 import org.fossify.messages.R
+import org.fossify.messages.databinding.DialogDictationBinding
 
-class DictationDialog(private val activity: Activity, private val onTranscript: (String) -> Unit) : RecognitionListener {
+class DictationDialog(private val activity: Activity, private val onTranscript: (String) -> Unit) {
+    private val ui = DialogDictationBinding.inflate(activity.layoutInflater)
+    private val dialog = Dialog(activity)
+    private val density = activity.resources.displayMetrics.density
     private var recognizer: SpeechRecognizer? = null
-    private val dialog = AlertDialog.Builder(activity)
-        .setTitle(R.string.voice_listening)
-        .setMessage(activity.getString(R.string.voice_starting))
-        .setNegativeButton(android.R.string.cancel, null)
-        .setPositiveButton(R.string.voice_done, null)
-        .setOnDismissListener { cancel() }
-        .create()
+    private var completed = ""
+    private var partial = ""
+    private var finishing = false
+    private var stopping = false
+    private val timeout = Runnable { pause(R.string.voice_paused) }
+
+    private fun circle(color: Int) = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(color)
+    }
 
     fun start() {
+        val accent = activity.getProperPrimaryColor()
+        val text = activity.getProperTextColor()
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(ui.root)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.setOnDismissListener { release() }
+        ui.root.background = GradientDrawable().apply {
+            cornerRadius = 28 * density
+            setColor(activity.getProperBackgroundColor())
+        }
+        ui.status.setTextColor(text)
+        ui.words.setTextColor(text)
+        ui.words.setHintTextColor(text and 0x00ffffff or 0x99000000.toInt())
+        ui.words.setHint(R.string.voice_live_hint)
+        ui.discard.setTextColor(text)
+        ui.done.setTextColor(accent)
+        ui.halo.background = circle(accent)
+        ui.halo.alpha = 0.24f
+        ui.mic.background = circle(accent)
+        ui.mic.setColorFilter(accent.getContrastColor())
+        val frame = ui.mic.parent as View
+        frame.addOnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->
+            val size = (minOf(right - left, bottom - top) * 0.78f).toInt()
+            val inset = size / 5
+            ui.mic.setPadding(inset, inset, inset, inset)
+            for (view in listOf(ui.mic, ui.halo)) {
+                if (view.layoutParams.width != size) {
+                    view.layoutParams = view.layoutParams.apply { width = size; height = size }
+                }
+            }
+        }
+        ui.discard.setOnClickListener { cancel() }
+        ui.done.setOnClickListener {
+            finishing = true
+            if (recognizer == null) commit() else stop()
+        }
+        ui.mic.setOnClickListener { if (recognizer == null) listen() else stop() }
+        dialog.show()
+        val config = activity.resources.configuration
+        dialog.window?.setLayout(
+            (minOf(config.screenWidthDp * 0.92f, 480f) * density).toInt(),
+            (minOf(config.screenHeightDp * 0.82f, 600f) * density).toInt()
+        )
+        listen()
+    }
+
+    private fun listen() {
+        if (!dialog.isShowing || recognizer != null) return
         try {
             if (!SpeechRecognizer.isRecognitionAvailable(activity)) {
-                activity.toast(R.string.voice_service_missing, length = Toast.LENGTH_LONG)
+                pause(R.string.voice_service_missing)
                 return
             }
             AudioPlayerManager.release()
             val engine = SpeechRecognizer.createSpeechRecognizer(activity)
             recognizer = engine
-            engine.setRecognitionListener(this)
-            dialog.show()
-            dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
-                it.isEnabled = false
-                engine.stopListening()
-            }
+            engine.setRecognitionListener(Listener(engine))
+            ui.status.setText(R.string.voice_starting)
+            ui.mic.setContentDescription(activity.getString(R.string.voice_pause))
+            ui.mic.alpha = 1f
+            ui.halo.visibility = View.VISIBLE
+            dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             engine.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             })
         } catch (_: RuntimeException) {
-            cancel()
-            activity.toast(R.string.voice_service_missing, length = Toast.LENGTH_LONG)
+            pause(R.string.voice_service_missing)
         }
+    }
+
+    private fun stop() {
+        if (stopping) return
+        stopping = true
+        ui.status.setText(R.string.voice_finishing)
+        ui.root.removeCallbacks(timeout)
+        ui.root.postDelayed(timeout, 3500L)
+        try {
+            recognizer?.stopListening()
+        } catch (_: RuntimeException) {
+            pause(R.string.voice_retry)
+        }
+    }
+
+    private fun release() {
+        ui.root.removeCallbacks(timeout)
+        dialog.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val engine = recognizer
+        recognizer = null
+        engine?.destroy()
     }
 
     fun cancel() {
-        val engine = recognizer ?: return
-        recognizer = null
-        engine.destroy()
+        release()
         dialog.dismiss()
     }
 
-    private fun transcript(data: Bundle?) =
-        data?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
+    private fun combined() = listOf(completed, partial).filter { it.isNotBlank() }.joinToString(" ")
 
-    override fun onResults(results: Bundle?) {
-        if (recognizer == null || !dialog.isShowing) return
-        val text = transcript(results)
-        cancel()
-        if (text.isNotEmpty()) onTranscript(text) else activity.toast(R.string.voice_retry)
+    private fun render() {
+        ui.words.text = combined()
+        ui.scroll.post { ui.scroll.fullScroll(View.FOCUS_DOWN) }
     }
 
-    override fun onPartialResults(partialResults: Bundle?) {
-        val text = transcript(partialResults)
-        if (text.isNotEmpty()) dialog.setMessage(text)
-    }
-
-    override fun onError(error: Int) {
-        if (recognizer == null) return
-        cancel()
-        val message = when (error) {
-            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> R.string.voice_mic_permission
-            SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> R.string.voice_network
-            SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> R.string.voice_retry
-            else -> R.string.voice_service_missing
+    private fun pause(status: Int) {
+        release()
+        completed = combined()
+        partial = ""
+        stopping = false
+        render()
+        if (finishing) {
+            commit()
+            return
         }
-        activity.toast(message, length = Toast.LENGTH_LONG)
+        finishing = false
+        ui.status.setText(status)
+        ui.mic.contentDescription = activity.getString(R.string.voice_dictate)
+        ui.mic.alpha = 0.65f
+        ui.halo.visibility = View.INVISIBLE
     }
 
-    override fun onReadyForSpeech(params: Bundle?) = dialog.setMessage(activity.getString(R.string.voice_speak))
-    override fun onBeginningOfSpeech() = Unit
-    override fun onRmsChanged(rmsdB: Float) = Unit
-    override fun onBufferReceived(buffer: ByteArray?) = Unit
-    override fun onEndOfSpeech() {
-        if (dialog.isShowing) dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).isEnabled = false
+    private fun commit() {
+        cancel()
+        if (completed.isNotBlank()) onTranscript(completed)
     }
-    override fun onEvent(eventType: Int, params: Bundle?) = Unit
+
+    private inner class Listener(private val engine: SpeechRecognizer) : RecognitionListener {
+        private fun active() = recognizer === engine && dialog.isShowing
+        private fun words(data: Bundle?) =
+            data?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
+
+        override fun onPartialResults(partialResults: Bundle?) {
+            if (!active()) return
+            val hypothesis = words(partialResults)
+            if (hypothesis.isNotEmpty()) {
+                // Each hypothesis revises the entire current phrase.
+                partial = hypothesis
+                render()
+            }
+        }
+
+        override fun onResults(results: Bundle?) {
+            if (!active()) return
+            partial = words(results).ifBlank { partial }
+            pause(if (partial.isBlank()) R.string.voice_retry else R.string.voice_paused)
+        }
+
+        override fun onError(error: Int) {
+            if (!active()) return
+            pause(when (error) {
+                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> R.string.voice_mic_permission
+                SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> R.string.voice_network
+                SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> R.string.voice_retry
+                else -> R.string.voice_service_missing
+            })
+        }
+
+        override fun onReadyForSpeech(params: Bundle?) {
+            if (active() && !stopping) ui.status.setText(R.string.voice_speak)
+        }
+
+        override fun onRmsChanged(rmsdB: Float) {
+            if (!active()) return
+            val scale = 1.05f + rmsdB.coerceIn(0f, 12f) / 60f
+            ui.halo.scaleX = scale
+            ui.halo.scaleY = scale
+        }
+
+        override fun onEndOfSpeech() {
+            if (active() && !stopping) {
+                ui.status.setText(R.string.voice_finishing)
+                ui.root.postDelayed(timeout, 5000L)
+            }
+        }
+
+        override fun onBeginningOfSpeech() = Unit
+        override fun onBufferReceived(buffer: ByteArray?) = Unit
+        override fun onEvent(eventType: Int, params: Bundle?) = Unit
+    }
 }

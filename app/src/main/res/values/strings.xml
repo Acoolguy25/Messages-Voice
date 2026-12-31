@@ -191,7 +191,10 @@
     <string name="voice_dictate">Tap to speak</string>
     <string name="voice_clear">Clear transcript</string>
     <string name="voice_send">Send message</string>
-    <string name="voice_listening">Voice typing</string>
+    <string name="voice_live_hint">Your words will appear here</string>
+    <string name="voice_pause">Pause dictation</string>
+    <string name="voice_paused">Tap the microphone to continue</string>
+    <string name="voice_finishing">Finishing…</string>
     <string name="voice_starting">Starting speech recognition…</string>
     <string name="voice_speak">Speak now…</string>
     <string name="voice_done">Done</string>
