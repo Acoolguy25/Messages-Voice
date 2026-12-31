@@ -48,7 +48,7 @@
             android:layout_height="wrap_content"
             android:gravity="center"
             android:paddingHorizontal="4dp"
-            android:textSize="23sp" />
+            android:textSize="26sp" />
     </ScrollView>
 
     <LinearLayout
