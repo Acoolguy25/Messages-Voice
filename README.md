@@ -1,6 +1,6 @@
 # Messages Voice
 
-A voice-only Android client based on [Fossify Messages](https://github.com/FossifyOrg/Messages). Select a recipient, tap **Record audio**, finish recording in a compatible Android recorder, then tap **MMS**. Your carrier must support MMS. Incoming messages remain readable. The keyboard remains available for contacts and search.
+A voice-only Android client based on [Fossify Messages](https://github.com/FossifyOrg/Messages). Select a recipient, tap **Record audio**, allow microphone access, speak, and tap **Stop**. Preview or remove the recording before tapping **MMS**. Your carrier must support MMS. Incoming messages remain readable. The keyboard remains available for contacts and search.
 
 Install the signed APK from [Releases](https://github.com/Acoolguy25/Messages-Voice/releases/latest). The Voice APK workflow builds an unsigned release with `./gradlew :app:assembleFossRelease`. Signing happens offline. The upstream links below refer to the original app.
 

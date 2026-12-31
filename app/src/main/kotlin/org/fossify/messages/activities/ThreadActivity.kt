@@ -1,5 +1,6 @@
 package org.fossify.messages.activities
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlarmManager
@@ -12,7 +13,6 @@ import android.graphics.drawable.LayerDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.DocumentsContract
-import android.provider.MediaStore
 import android.provider.Telephony
 import android.provider.Telephony.Sms.MESSAGE_TYPE_QUEUED
 import android.provider.Telephony.Sms.STATUS_NONE
@@ -31,6 +31,7 @@ import android.widget.LinearLayout
 import android.widget.LinearLayout.LayoutParams
 import android.widget.RelativeLayout
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.content.res.ResourcesCompat
@@ -130,7 +131,7 @@ import org.fossify.messages.extensions.updateConversationArchivedStatus
 import org.fossify.messages.extensions.updateLastConversationMessage
 import org.fossify.messages.extensions.updateScheduledMessagesThreadId
 import org.fossify.messages.helpers.AudioPlayerManager
-import org.fossify.messages.helpers.CAPTURE_AUDIO_INTENT
+import org.fossify.messages.helpers.VoiceRecordingDialog
 import org.fossify.messages.helpers.FILE_SIZE_NONE
 import org.fossify.messages.helpers.IS_LAUNCHED_FROM_SHORTCUT
 import org.fossify.messages.helpers.IS_RECYCLE_BIN
@@ -191,6 +192,15 @@ class ThreadActivity : SimpleActivity() {
 
 
     private val binding by viewBinding(ActivityThreadBinding::inflate)
+    private var voiceDialog: VoiceRecordingDialog? = null
+    private val requestMicrophone = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) {
+            toast(R.string.voice_mic_permission, length = Toast.LENGTH_LONG)
+        } else if (!isFinishing && !isDestroyed) {
+            voiceDialog?.cancel()
+            voiceDialog = VoiceRecordingDialog(this, ::addAttachment).also { it.start(config.mmsFileSizeLimit) }
+        }
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -262,6 +272,8 @@ class ThreadActivity : SimpleActivity() {
     }
 
     override fun onPause() {
+        voiceDialog?.cancel()
+        voiceDialog = null
         super.onPause()
         bus?.post(Events.RefreshConversations())
         isActivityVisible = false
@@ -339,7 +351,6 @@ class ThreadActivity : SimpleActivity() {
         val data = resultData?.data
         if (data != null) {
             when (requestCode) {
-                CAPTURE_AUDIO_INTENT -> addAttachment(data)
                 PICK_SAVE_FILE_INTENT -> saveAttachments(resultData)
                 PICK_SAVE_DIR_INTENT -> saveAttachments(resultData)
             }
@@ -773,7 +784,7 @@ class ThreadActivity : SimpleActivity() {
             confirmManageContacts.applyColorFilter(textColor)
             recordVoice.setTextColor(textColor)
             recordVoice.compoundDrawablesRelative.forEach { it?.applyColorFilter(textColor) }
-            recordVoice.setOnClickListener { launchCaptureAudioIntent() }
+            recordVoice.setOnClickListener { requestMicrophone.launch(Manifest.permission.RECORD_AUDIO) }
 
             val properPrimaryColor = getProperPrimaryColor()
             threadMessagesFastscroller.updateColors(properPrimaryColor)
@@ -1251,11 +1262,6 @@ class ThreadActivity : SimpleActivity() {
         } catch (e: Exception) {
             showErrorToast(e)
         }
-    }
-
-    private fun launchCaptureAudioIntent() {
-        val intent = Intent(MediaStore.Audio.Media.RECORD_SOUND_ACTION)
-        launchActivityForResult(intent, CAPTURE_AUDIO_INTENT)
     }
 
     private fun getAttachmentsAdapter(): AttachmentsAdapter? {

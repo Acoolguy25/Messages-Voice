@@ -189,4 +189,8 @@
         https://github.com/FossifyOrg/Commons/tree/master/commons/src/main/res
     -->
     <string name="voice_recording_required">Please record an audio message.</string>
+    <string name="voice_recording_active">Recording voice message…</string>
+    <string name="voice_stop">Stop</string>
+    <string name="voice_mic_permission">To record, allow microphone access in Settings → Apps → Messages Voice → Permissions.</string>
+    <string name="voice_recording_failed">Couldn’t record audio. Check the microphone and try recording for at least a second.</string>
 </resources>
