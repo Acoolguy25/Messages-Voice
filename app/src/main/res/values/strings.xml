@@ -198,6 +198,7 @@
     <string name="voice_starting">Starting speech recognition…</string>
     <string name="voice_speak">Speak now…</string>
     <string name="voice_done">Done</string>
+    <string name="voice_done_send">Done and send message</string>
     <string name="voice_retry">No speech recognized. Tap to speak again.</string>
     <string name="voice_mic_permission">Allow microphone access in Settings → Apps → Messages Voice → Permissions.</string>
     <string name="voice_network">Check your connection or download an offline speech language pack.</string>

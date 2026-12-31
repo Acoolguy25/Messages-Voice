@@ -19,6 +19,13 @@ class PreviewActivity : Activity() {
         super.onCreate(state)
         setContentView(R.layout.layout_thread_send_message_holder)
         window.decorView.post {
+            val sent = mutableListOf<String>()
+            for (scenario in listOf("cancel", "empty", "paused", "active")) {
+                val popup = DictationDialog(this, if (scenario == "active") "Earlier." else "") { sent.add(it) }
+                popup.start()
+                popup.exercise(scenario)
+            }
+            check(sent == listOf("Final words", "Earlier. Final words")) { "Unexpected sends: $sent" }
             DictationDialog(this) { text ->
                 findViewById<android.widget.TextView>(R.id.transcript).text = text
                 findViewById<android.view.View>(R.id.transcript_holder).visibility = android.view.View.VISIBLE
@@ -43,4 +50,29 @@ source = source[:a] + """            val sample = Listener(engine)
                 })
             }
 """ + source[b:]
+source = source.replace("recognizer?.stopListening()", "supplyFinal()")
+source = source.replace("    private fun stop() {", """    private var emptyResult = false
+    private fun supplyFinal() {
+        val engine = checkNotNull(recognizer)
+        Listener(engine).onResults(Bundle().apply {
+            val words = if (emptyResult) "" else "Final words"
+            putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, arrayListOf(words))
+        })
+    }
+
+    fun exercise(scenario: String) {
+        if (scenario == "cancel") {
+            ui.discard.performClick()
+            return
+        }
+        if (scenario == "empty") {
+            partial = ""
+            emptyResult = true
+        }
+        if (scenario == "paused") supplyFinal()
+        ui.done.performClick()
+        ui.done.performClick()
+    }
+
+    private fun stop() {""")
 p.write_text(source)

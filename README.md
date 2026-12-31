@@ -1,6 +1,6 @@
 # Messages Voice
 
-Dictate messages with the Android speech recognition service. Tap **Tap to speak**, allow microphone access, and speak. The microphone ring responds to your voice. Words appear as your speech service returns them, sometimes after a pause. Tap the microphone to pause or continue. Tap **Done** to review the text before sending, or **Cancel** to discard the session. Only the text is sent when you tap Send. Group messaging can use text-only MMS. Your speech provider may process audio online. Based on [Fossify Messages](https://github.com/FossifyOrg/Messages).
+Dictate messages with the Android speech recognition service. Tap **Tap to speak**, allow microphone access, and speak. The microphone ring responds to your voice. Words appear as your speech service returns them, sometimes after a pause. Tap the microphone to pause or continue. Review the text in the popup. Tap **Done** to send it directly, or **Cancel** to discard the session. Group messaging can use text-only MMS. Your speech provider may process audio online. Based on [Fossify Messages](https://github.com/FossifyOrg/Messages).
 
 <img src="docs/dictation.png" width="300" alt="Large microphone and live transcript in the Android dictation dialog">
 

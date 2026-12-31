@@ -190,9 +190,10 @@ class ThreadActivity : SimpleActivity() {
             toast(R.string.voice_mic_permission, length = Toast.LENGTH_LONG)
         } else if (!isFinishing && !isDestroyed) {
             voiceDialog?.cancel()
-            voiceDialog = DictationDialog(this) { words ->
-                val previous = binding.messageHolder.transcript.text
-                setTranscript(if (previous.isBlank()) words else "$previous $words")
+            val draft = binding.messageHolder.transcript.text.toString()
+            voiceDialog = DictationDialog(this, draft) { words ->
+                setTranscript(words)
+                sendMessage()
             }.also { it.start() }
         }
     }

@@ -20,12 +20,16 @@ import org.fossify.commons.extensions.getProperTextColor
 import org.fossify.messages.R
 import org.fossify.messages.databinding.DialogDictationBinding
 
-class DictationDialog(private val activity: Activity, private val onTranscript: (String) -> Unit) {
+class DictationDialog(
+    private val activity: Activity,
+    initialText: String = "",
+    private val onSend: (String) -> Unit
+) {
     private val ui = DialogDictationBinding.inflate(activity.layoutInflater)
     private val dialog = Dialog(activity)
     private val density = activity.resources.displayMetrics.density
     private var recognizer: SpeechRecognizer? = null
-    private var completed = ""
+    private var completed = initialText.trim()
     private var partial = ""
     private var finishing = false
     private var stopping = false
@@ -69,11 +73,16 @@ class DictationDialog(private val activity: Activity, private val onTranscript: 
             }
         }
         ui.discard.setOnClickListener { cancel() }
+        ui.done.contentDescription = activity.getString(R.string.voice_done_send)
         ui.done.setOnClickListener {
+            if (finishing || !dialog.isShowing) return@setOnClickListener
             finishing = true
+            ui.done.isEnabled = false
+            ui.mic.isEnabled = false
             if (recognizer == null) commit() else stop()
         }
         ui.mic.setOnClickListener { if (recognizer == null) listen() else stop() }
+        render()
         dialog.show()
         val config = activity.resources.configuration
         dialog.window?.setLayout(
@@ -160,8 +169,9 @@ class DictationDialog(private val activity: Activity, private val onTranscript: 
     }
 
     private fun commit() {
+        if (!dialog.isShowing) return
         cancel()
-        if (completed.isNotBlank()) onTranscript(completed)
+        if (completed.isNotBlank()) onSend(completed)
     }
 
     private inner class Listener(private val engine: SpeechRecognizer) : RecognitionListener {
