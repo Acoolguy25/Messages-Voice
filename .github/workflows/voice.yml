@@ -24,7 +24,7 @@ jobs:
           grep "^application-label:'Messages Voice'" badging.txt
           grep -F "uses-permission: name='android.permission.RECORD_AUDIO'" badging.txt
           if grep -q '^application-debuggable' badging.txt; then exit 1; fi
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: Messages-Voice-unsigned
           path: app/build/outputs/apk/foss/release/*.apk
